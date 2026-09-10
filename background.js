@@ -21,7 +21,7 @@ function getDomain(url) {
 }
 //activate when tab is updated
 chrome.tabs.onUpdated.addListener(function(tabId, changeInfo, tab) {
-    if (changeInfo.status === 'complete' && tab && tab.url) {
+    if (changeInfo.status === 'complete' && tab && tab.url && tab.active) {
         const domain = getDomain(tab.url);
         handleDomainChange(domain);
     }
@@ -43,6 +43,13 @@ function saveTrackingState() {
         }
     });
 }
+
+function clearTrackingState() {
+    currentDomain = null;
+    startTime = null;
+    saveTrackingState();
+}
+
 function loadTrackingState() {
     chrome.storage.local.get([TRACKING_KEY], function(result) {
         const state = result[TRACKING_KEY];
@@ -71,9 +78,7 @@ function loadTrackingState() {
                 }
             }
 
-            currentDomain = null;
-            startTime = null;
-            saveTrackingState();
+            clearTrackingState();
         });
     });
 }
@@ -126,9 +131,7 @@ chrome.idle.onStateChanged.addListener(function(newState) {
             }
         }
 
-        currentDomain = null;
-        startTime = null;
-        saveTrackingState();
+        clearTrackingState();
 
         console.log('[IDLE] Paused tracking due to user inactivity.');
     } else if (newState === 'active') {
@@ -144,26 +147,5 @@ chrome.idle.onStateChanged.addListener(function(newState) {
                 }
             }
         });
-    }
-});
-
-//add listener for reset state message from popup.js
-chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
-    if (request.action === 'resetState') {
-        //reset in memory state variables
-        currentDomain = null;
-        startTime = null;
-
-        //clear storage and reset tracking state
-        chrome.storage.local.set({
-            trackingState: {
-                currentDomain: null,
-                startTime: null
-            }
-        }, () => {
-            sendResponse({ ok: true });
-        });
-
-        return true;
     }
 });
