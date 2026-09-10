@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         siteList.innerHTML = ''; // Clear the list before populating
 
-        const domains = Object.keys(data);
+        const domains = Object.keys(data).filter(key => key !== 'trackingState'); // Exclude the tracking state key
 
         if (domains.length === 0) {
             siteList.innerHTML = '<li class="empty-state">No tracking data recorded yet.</li>';

@@ -32,6 +32,7 @@ chrome.tabs.onUpdated.addListener(function(tabId, changeInfo, tab) {
 });
 const TRACKING_KEY = 'trackingState';
 
+
 let currentDomain = null;
 let startTime = null;
 
@@ -49,22 +50,29 @@ function saveTrackingState() {
 function loadTrackingState() {
     chrome.storage.local.get([TRACKING_KEY], function(result) {
         const state = result[TRACKING_KEY];
-        const now = Date.now();
 
-        if (state && state.currentDomain && state.startTime) {
-            
-            const elapsedSeconds = Math.max(0, Math.floor((now - state.startTime) / 1000));
-            if (elapsedSeconds > 0) {
-                updateDomainTime(state.currentDomain, elapsedSeconds);
-            }
+        if (!state || !state.currentDomain || !state.startTime) {
+            return;
         }
-        chrome.storage.local.get([TRACKING_KEY], function(result) {
-            if(tabs[0] && tabs[0].url) {
-            const activeDomain = getDomain(tabs[0].url);
-            currentDomain = state.currentDomain;
-            startTime = state.startTime;
-            saveTrackingState(); // Save the restored state back to storage
-            console.log(`[STATE REFRESHED ON WAKEUP]`, currentDomain);
+        
+        const now = Date.now();
+        const elapsedSeconds = Math.max(0, Math.floor((now - state.startTime) / 1000));
+        
+        if (elapsedSeconds > 0) {
+            updateDomainTime(state.currentDomain, elapsedSeconds);
+        }
+        
+        chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
+            if(tabs && tabs[0] && tabs[0].url) {
+                const activeDomain = getDomain(tabs[0].url);
+
+                if (activeDomain){
+                    currentDomain = activeDomain;
+                    startTime = Date.now();
+                    saveTrackingState(); // Save the restored state back to storage
+                    console.log(`[STATE REFRESHED ON WAKEUP]`, currentDomain);
+            
+                }
             }
         });
     });
