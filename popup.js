@@ -1,8 +1,11 @@
 document.addEventListener('DOMContentLoaded', function() {
     const siteList = document.getElementById('site-list');
 
-    chrome.storage.local.get(null, function(data) {
+    if (!siteList) { // this prevents null reference errors if the element is not found
+        return;
+    }
 
+    chrome.storage.local.get(null, function(data) {
         siteList.innerHTML = ''; // Clear the list before populating
 
         const domains = Object.keys(data).filter(key => key !== 'trackingState'); // Exclude the tracking state key
@@ -41,4 +44,13 @@ function formatTime(seconds) {
     const hours = Math.floor(minutes / 60);
     const remainingMinutes = minutes % 60;
     return `${hours}h ${remainingMinutes}m ${remainingSeconds}s`;
+}
+const resetButton = document.getElementById('reset-btn');
+
+if (resetButton) { // Check if the reset button exists before adding the event listener
+    resetButton.addEventListener('click', function() {
+        chrome.storage.local.clear(function() {
+            location.reload(); // Refresh the popup to show the empty state
+        });
+    });
 }

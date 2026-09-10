@@ -21,13 +21,9 @@ function getDomain(url) {
 }
 //activate when tab is updated
 chrome.tabs.onUpdated.addListener(function(tabId, changeInfo, tab) {
-    if (changeInfo.status === 'complete' && tab.url) {
+    if (changeInfo.status === 'complete' && tab && tab.url) {
         const domain = getDomain(tab.url);
-      chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
-        if (tabs.length > 0 && tabs[0].id === tabId) {
-            handleDomainChange(domain);
-        }
-    });
+        handleDomainChange(domain);
     }
 });
 const TRACKING_KEY = 'trackingState';
@@ -54,29 +50,34 @@ function loadTrackingState() {
         if (!state || !state.currentDomain || !state.startTime) {
             return;
         }
-        
+
         const now = Date.now();
         const elapsedSeconds = Math.max(0, Math.floor((now - state.startTime) / 1000));
-        
+
         if (elapsedSeconds > 0) {
             updateDomainTime(state.currentDomain, elapsedSeconds);
         }
-        
-        chrome.tabs.query({active: true, currentWindow: true}, function(tabs) {
-            if(tabs && tabs[0] && tabs[0].url) {
+
+        chrome.tabs.query({ active: true, currentWindow: true }, function(tabs) {
+            if (tabs && tabs[0] && tabs[0].url) {
                 const activeDomain = getDomain(tabs[0].url);
 
-                if (activeDomain){
+                if (activeDomain) {
                     currentDomain = activeDomain;
                     startTime = Date.now();
-                    saveTrackingState(); // Save the restored state back to storage
-                    console.log(`[STATE REFRESHED ON WAKEUP]`, currentDomain);
-            
+                    saveTrackingState();
+                    console.log('[STATE REFRESHED ON WAKEUP]', currentDomain);
+                    return;
                 }
             }
+
+            currentDomain = null;
+            startTime = null;
+            saveTrackingState();
         });
     });
-} 
+}
+
 
 // function handles saving data to storage when the user switches tabs
 function updateDomainTime(domain, elapsedSeconds) {
@@ -111,3 +112,58 @@ function handleDomainChange(newDomain) {
     saveTrackingState(); // Save the new state to storage   
     console.log(`[STATE UPDATE] Now tracking: ${currentDomain} starting at ${new Date(startTime).toLocaleTimeString()}`);
 }
+
+// detect when user steps away or lock screen
+chrome.idle.onStateChanged.addListener(function(newState) {
+    if (newState === 'idle' || newState === 'locked') {
+        const now = Date.now();
+
+        if (currentDomain && startTime) {
+            const elapsedSeconds = Math.max(0, Math.floor((now - startTime) / 1000));
+
+            if (elapsedSeconds > 0) {
+                updateDomainTime(currentDomain, elapsedSeconds);
+            }
+        }
+
+        currentDomain = null;
+        startTime = null;
+        saveTrackingState();
+
+        console.log('[IDLE] Paused tracking due to user inactivity.');
+    } else if (newState === 'active') {
+        chrome.tabs.query({ active: true, currentWindow: true }, function(tabs) {
+            if (tabs && tabs[0] && tabs[0].url) {
+                const activeDomain = getDomain(tabs[0].url);
+
+                if (activeDomain) {
+                    currentDomain = activeDomain;
+                    startTime = Date.now();
+                    saveTrackingState();
+                    console.log('[ACTIVE] Resumed tracking on:', currentDomain);
+                }
+            }
+        });
+    }
+});
+
+//add listener for reset state message from popup.js
+chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
+    if (request.action === 'resetState') {
+        //reset in memory state variables
+        currentDomain = null;
+        startTime = null;
+
+        //clear storage and reset tracking state
+        chrome.storage.local.set({
+            trackingState: {
+                currentDomain: null,
+                startTime: null
+            }
+        }, () => {
+            sendResponse({ ok: true });
+        });
+
+        return true;
+    }
+});

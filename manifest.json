@@ -5,7 +5,8 @@
     "description": "Tracks time spent on active browser tabs.",
     "permissions": [
         "tabs",
-        "storage"
+        "storage",
+        "idle"
     ],
     "background": {
         "service_worker": "background.js"
