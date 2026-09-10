@@ -1,0 +1,8 @@
+NOTE:
+Since Manifest V3 background scrips are ephemeral service workers,
+my chrome/brave will automatically put my background service workers to sleep after 30 seconds
+of inactivity to save RAM memory and battery.
+when it shutsdown and wake back up later, any top level JavaScript variable like 
+CurrentDomain and startTime get wiped back to null.
+
+

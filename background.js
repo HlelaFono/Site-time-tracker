@@ -30,9 +30,45 @@ chrome.tabs.onUpdated.addListener(function(tabId, changeInfo, tab) {
     });
     }
 });
+const TRACKING_KEY = 'trackingState';
 
 let currentDomain = null;
 let startTime = null;
+
+//restore state whenever the service worker wakes up
+loadTrackingState();
+
+function saveTrackingState() {
+    chrome.storage.local.set({
+        [TRACKING_KEY]: {
+            currentDomain: currentDomain,
+            startTime: startTime
+        }
+    });
+}
+function loadTrackingState() {
+    chrome.storage.local.get([TRACKING_KEY], function(result) {
+        const state = result[TRACKING_KEY];
+        const now = Date.now();
+
+        if (state && state.currentDomain && state.startTime) {
+            
+            const elapsedSeconds = Math.max(0, Math.floor((now - state.startTime) / 1000));
+            if (elapsedSeconds > 0) {
+                updateDomainTime(state.currentDomain, elapsedSeconds);
+            }
+        }
+        chrome.storage.local.get([TRACKING_KEY], function(result) {
+            if(tabs[0] && tabs[0].url) {
+            const activeDomain = getDomain(tabs[0].url);
+            currentDomain = state.currentDomain;
+            startTime = state.startTime;
+            saveTrackingState(); // Save the restored state back to storage
+            console.log(`[STATE REFRESHED ON WAKEUP]`, currentDomain);
+            }
+        });
+    });
+} 
 
 // function handles saving data to storage when the user switches tabs
 function updateDomainTime(domain, elapsedSeconds) {
@@ -55,12 +91,15 @@ function handleDomainChange(newDomain) {
     const now = Date.now();
     // if already tracking site, compute time spent and store it
     if (currentDomain && startTime) {
-        const elapsedSeconds = Math.floor((now - startTime) / 1000);
-        updateDomainTime(currentDomain, elapsedSeconds);
+        const elapsedSeconds = Math.max(0, Math.floor((now - startTime) / 1000));
+        if (elapsedSeconds > 0) {
+            updateDomainTime(currentDomain, elapsedSeconds);
+        }
     }
 
     //Update state for new domain
     currentDomain = newDomain;
     startTime = now;
+    saveTrackingState(); // Save the new state to storage   
     console.log(`[STATE UPDATE] Now tracking: ${currentDomain} starting at ${new Date(startTime).toLocaleTimeString()}`);
 }
